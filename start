@@ -1,0 +1,81 @@
+#!/bin/bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKEND_DIR="${SCRIPT_DIR}/attacktheworld-ui/backend"
+FRONTEND_DIR="${SCRIPT_DIR}/attacktheworld-ui/frontend"
+VENV_DIR="${SCRIPT_DIR}/venv"
+LOG_DIR="${SCRIPT_DIR}/.run"
+BACKEND_LOG="${LOG_DIR}/backend.log"
+FRONTEND_LOG="${LOG_DIR}/frontend.log"
+BACKEND_PID_FILE="${LOG_DIR}/backend.pid"
+FRONTEND_PID_FILE="${LOG_DIR}/frontend.pid"
+
+mkdir -p "${LOG_DIR}"
+
+log() {
+    printf '[*] %s\n' "$*"
+}
+
+warn() {
+    printf '[!] %s\n' "$*" >&2
+}
+
+is_running() {
+    local pid="$1"
+    [[ -n "$pid" ]] || return 1
+    kill -0 "$pid" 2>/dev/null
+}
+
+start_backend() {
+    local python_bin=""
+
+    if [[ -x "${VENV_DIR}/bin/python" ]]; then
+        python_bin="${VENV_DIR}/bin/python"
+    elif command -v python3 >/dev/null 2>&1; then
+        python_bin="$(command -v python3)"
+    else
+        warn "python3 is not installed"
+        return 1
+    fi
+
+    if [[ -f "${BACKEND_PID_FILE}" ]] && is_running "$(cat "${BACKEND_PID_FILE}")"; then
+        log "Backend already running on http://127.0.0.1:8000"
+        return 0
+    fi
+
+    log "Starting backend on http://127.0.0.1:8000"
+    (
+        cd "${BACKEND_DIR}"
+        nohup "${python_bin}" -m uvicorn main:app --host 127.0.0.1 --port 8000 >"${BACKEND_LOG}" 2>&1 &
+        echo $! > "${BACKEND_PID_FILE}"
+    )
+}
+
+start_frontend() {
+    if [[ -f "${FRONTEND_PID_FILE}" ]] && is_running "$(cat "${FRONTEND_PID_FILE}")"; then
+        log "Frontend already running on http://127.0.0.1:5174/"
+        return 0
+    fi
+
+    if ! command -v npm >/dev/null 2>&1; then
+        warn "npm is not installed"
+        return 1
+    fi
+
+    log "Starting frontend on http://127.0.0.1:5174/"
+    (
+        cd "${FRONTEND_DIR}"
+        nohup npm run dev -- --host 127.0.0.1 --port 5174 >"${FRONTEND_LOG}" 2>&1 &
+        echo $! > "${FRONTEND_PID_FILE}"
+    )
+}
+
+start_backend
+start_frontend
+
+log "Frontend: http://127.0.0.1:5174/"
+log "Backend:  http://127.0.0.1:8000/"
+log "Backend log: ${BACKEND_LOG}"
+log "Frontend log: ${FRONTEND_LOG}"
