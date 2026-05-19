@@ -18,6 +18,7 @@
 !attacktheworld-ui/frontend/vite.config.ts
 !attacktheworld-ui/frontend/src/
 !attacktheworld-ui/frontend/src/**
+!README.md
 
 attacktheworld-ui/backend/__pycache__/
 attacktheworld-ui/frontend/dist/
